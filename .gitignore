@@ -1,0 +1,12 @@
+/bin/
+/output/
+/workspace/
+/tmp/
+
+*.exe
+*.test
+*.prof
+
+.idea/
+.vscode/
+.env
