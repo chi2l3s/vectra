@@ -13,6 +13,7 @@ import (
 	"github.com/chi2l3s/vectra/internal/process"
 	"github.com/chi2l3s/vectra/internal/resources"
 	"github.com/chi2l3s/vectra/internal/scheduler"
+	"github.com/chi2l3s/vectra/internal/thumbnails"
 	"github.com/chi2l3s/vectra/internal/transcode"
 	"github.com/chi2l3s/vectra/media"
 )
@@ -130,6 +131,41 @@ func TestDASHReal(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	spriteDir := t.TempDir()
+
+	if os.Getenv("VECTRA_TEST_DASH_OUTPUT") != "" {
+		spriteDir = filepath.Join(
+			filepath.Dir(dashDir),
+			"thumbnails",
+		)
+	}
+
+	g, err = thumbnails.AppendTask(
+		g,
+
+		thumbnails.NewFFmpeg(
+			runner,
+			"",
+		),
+
+		thumbnails.Request{
+			Source:    source,
+			Directory: spriteDir,
+			Plan:      p,
+			Options:   thumbnails.DefaultOptions(),
+		},
+
+		resources.Budget{
+			CPUThreads: 2,
+			MemoryMiB:  512,
+			IOSlots:    1,
+		},
+	)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
 	// 5. Scheduler.
 
 	pool, err := resources.NewPool(
@@ -154,6 +190,15 @@ func TestDASHReal(t *testing.T) {
 	result, err := sched.Run(ctx, g)
 
 	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(
+		filepath.Join(
+			spriteDir,
+			thumbnails.IndexName,
+		),
+	); err != nil {
 		t.Fatal(err)
 	}
 
