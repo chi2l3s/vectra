@@ -26,6 +26,20 @@ func Build(
 		)
 	}
 
+	switch source.Video.ColorTransfer {
+	case "smpte2084", "arib-std-b67":
+		return plan.Plan{}, fmt.Errorf(
+			"HDR transcoding is not supported yet",
+		)
+	}
+
+	switch source.Video.FieldOrder {
+	case "tt", "bb", "tb", "bt":
+		return plan.Plan{}, fmt.Errorf(
+			"interlaced video is not supported yet",
+		)
+	}
+
 	g, err := sourceGeometry(*source.Video)
 
 	if err != nil {
@@ -65,5 +79,7 @@ func Build(
 			Timing:      timing,
 			Renditions:  renditions,
 		},
+
+		Audio: buildAudio(metadata),
 	}, nil
 }
