@@ -11,6 +11,9 @@ type Request struct {
 	Source      string
 	Destination string
 	Profile     media.Profile
+
+	Thumbnails ThumbnailOptions
+	OnEvent    func(Event)
 }
 
 func (r Request) Validate() error {
