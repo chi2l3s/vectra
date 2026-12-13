@@ -107,6 +107,10 @@ func (s *Shaka) Package(
 		args,
 		"--segment_duration", seconds,
 		"--fragment_duration", seconds,
+
+		"--allow_approximate_segment_timeline=false",
+		"--segment_template_constant_duration=false",
+
 		"--generate_static_live_mpd",
 		"--mpd_output", ManifestName,
 	)

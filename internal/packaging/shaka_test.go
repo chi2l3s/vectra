@@ -81,7 +81,7 @@ func TestShakaCommand(t *testing.T) {
 	) (process.Result, error) {
 		if c.Name != "packager" ||
 			c.Dir != r.Directory ||
-			len(c.Args) != 9 ||
+			len(c.Args) != 11 ||
 			!strings.Contains(
 				c.Args[0],
 				"segment-$Number$.m4s",

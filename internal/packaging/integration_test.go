@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/chi2l3s/vectra/internal/artifacts"
 	"github.com/chi2l3s/vectra/internal/planner"
 	"github.com/chi2l3s/vectra/internal/probe"
 	"github.com/chi2l3s/vectra/internal/process"
@@ -66,9 +67,34 @@ func TestDASHReal(t *testing.T) {
 		"",
 	)
 
-	encodedDir := t.TempDir()
+	destination := filepath.Join(
+		t.TempDir(),
+		"movie",
+	)
 
-	g, artifacts, err := transcode.BuildGraph(
+	if output := os.Getenv(
+		"VECTRA_TEST_PACKAGE_OUTPUT",
+	); output != "" {
+		destination = output
+	}
+
+	workspace, err := artifacts.NewWorkspace(
+		destination,
+	)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() {
+		if err := workspace.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+
+	encodedDir := workspace.Encoded()
+
+	g, encodedArtifacts, err := transcode.BuildGraph(
 		encoder,
 		source,
 		encodedDir,
@@ -97,13 +123,7 @@ func TestDASHReal(t *testing.T) {
 
 	// 4. DASH Packaging Graph.
 
-	dashDir := t.TempDir()
-
-	if output := os.Getenv(
-		"VECTRA_TEST_DASH_OUTPUT",
-	); output != "" {
-		dashDir = output
-	}
+	dashDir := workspace.Media()
 
 	packager := NewShaka(
 		runner,
@@ -115,7 +135,7 @@ func TestDASHReal(t *testing.T) {
 		packager,
 
 		Request{
-			Artifacts:       artifacts,
+			Artifacts:       encodedArtifacts,
 			Directory:       dashDir,
 			SegmentDuration: p.SegmentDuration,
 		},
@@ -131,14 +151,7 @@ func TestDASHReal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	spriteDir := t.TempDir()
-
-	if os.Getenv("VECTRA_TEST_DASH_OUTPUT") != "" {
-		spriteDir = filepath.Join(
-			filepath.Dir(dashDir),
-			"thumbnails",
-		)
-	}
+	spriteDir := workspace.Thumbnails()
 
 	g, err = thumbnails.AppendTask(
 		g,
@@ -244,8 +257,8 @@ func TestDASHReal(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	expected := len(artifacts.Video) +
-		len(artifacts.Audio)
+	expected := len(encodedArtifacts.Video) +
+		len(encodedArtifacts.Audio)
 
 	if mpd.Type != "static" ||
 		len(mpd.Representations) != expected {
@@ -259,7 +272,7 @@ func TestDASHReal(t *testing.T) {
 
 	referenceCount := -1
 
-	for _, v := range artifacts.Video {
+	for _, v := range encodedArtifacts.Video {
 		pattern := filepath.Join(
 			dashDir,
 			"video",
@@ -293,4 +306,40 @@ func TestDASHReal(t *testing.T) {
 	}
 
 	t.Logf("DASH manifest: %s", manifest)
+
+	published, err := artifacts.Finalize(
+		ctx,
+		workspace,
+		p,
+		thumbnails.DefaultOptions(),
+	)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, path := range []string{
+		published.Manifest,
+		published.Metadata,
+		published.ThumbnailIndex,
+	} {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	t.Logf(
+		"published package: %s",
+		published.Directory,
+	)
+
+	t.Logf(
+		"manifest: %s",
+		published.Manifest,
+	)
+
+	t.Logf(
+		"metadata: %s",
+		published.Metadata,
+	)
 }
